@@ -50,9 +50,12 @@
         <div class="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
             @if($tab === 'stock' || ! $canSeeActivity)
                 @forelse($lowStockItems as $item)
-                    @php $qty = (int) round((float) ($item->quantity ?? 0)); @endphp
+                    @php
+                        $qty = (int) round((float) ($item['quantity'] ?? 0));
+                        $productName = (string) ($item['product_name'] ?? 'Product');
+                    @endphp
                     <div class="px-4 py-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/60">
-                        <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">{{ $item->product_name }}</span>
+                        <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">{{ $productName }}</span>
                         <span class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold {{ $qty <= 0 ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300' }}">
                             Qty: {{ $qty }}
                         </span>

@@ -22,9 +22,10 @@ class NotificationBell extends Component
     public function render()
     {
         $isBattery = $this->module === 'battery';
-        $cacheKey = $isBattery ? 'marss.notif.low_stock.battery' : 'marss.notif.low_stock.retail';
+        // Bumped to v2 so stale serialized Eloquent\Collection payloads in DB cache are cleanly bypassed.
+        $cacheKey = $isBattery ? 'marss.notif.low_stock.v2.battery' : 'marss.notif.low_stock.v2.retail';
 
-        // NEW-32: Short-lived cache avoids full-table CAST scans on every page load for every user.
+        // NEW-32 + Laravel 13 cache safety: store strictly plain PHP arrays & scalars (serializable_classes => false).
         $stockAlert = Cache::remember($cacheKey, 30, static function () use ($isBattery): array {
             $qtyExpr = "CAST(COALESCE(NULLIF(TRIM(quantity), ''), '0') AS SIGNED)";
             $query = $isBattery ? BatteryProduct::query() : RetailProduct::query();
@@ -33,7 +34,14 @@ class NotificationBell extends Component
                 ->whereRaw("{$qtyExpr} < 10")
                 ->orderByRaw("{$qtyExpr} ASC")
                 ->limit(10)
-                ->get(['id', 'product_name', 'quantity']);
+                ->get(['id', 'product_name', 'quantity'])
+                ->map(static fn ($p): array => [
+                    'id' => (int) $p->id,
+                    'product_name' => (string) $p->product_name,
+                    'quantity' => (int) round((float) ($p->quantity ?? 0)),
+                ])
+                ->values()
+                ->all();
 
             $count = (int) (clone $query)
                 ->whereRaw("{$qtyExpr} < 10")
@@ -42,8 +50,8 @@ class NotificationBell extends Component
             return ['items' => $items, 'count' => $count];
         });
 
-        $lowStockItems = $stockAlert['items'];
-        $lowStockCount = $stockAlert['count'];
+        $lowStockItems = is_array($stockAlert['items'] ?? null) ? $stockAlert['items'] : [];
+        $lowStockCount = (int) ($stockAlert['count'] ?? 0);
 
         $canSeeActivity = auth()->user()?->isDeveloper() ?? false;
         $recentLogs = $canSeeActivity

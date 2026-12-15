@@ -15,6 +15,7 @@ use App\Livewire\Retail\Pos\RetailPosTerminal;
 use App\Livewire\Retail\Purchase\RetailPurchaseList;
 use App\Livewire\Retail\Report\RetailSalesReport;
 use App\Livewire\Retail\Returns\RetailReturnManagement;
+use App\Livewire\Shared\Layout\NotificationBell;
 use App\Models\Battery\BatteryBrand;
 use App\Models\Battery\BatteryCategory;
 use App\Models\Battery\BatteryCustomer;
@@ -43,6 +44,7 @@ use App\Services\Retail\RetailStockService;
 use App\Services\Shared\SafeImageUploadService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use InvalidArgumentException;
@@ -723,5 +725,146 @@ class Batch4DeploymentAndUxTest extends TestCase
         $this->assertSame($beforeB['total_units'], $afterB['total_units'], 'Negative-stock battery rows must NOT subtract from positive total_units');
         $this->assertSame($beforeB['cost_value'], $afterB['cost_value']);
         $this->assertSame($beforeB['out_of_stock'] + 1, $afterB['out_of_stock']);
+    }
+
+    /**
+     * [Laravel 13 Cache Hotfix] Serializing `database` cache store with `serializable_classes => false`
+     * must render NotificationBell (Retail & Battery), RetailPosTerminal, BatteryPosTerminal, and /admin-dashboard
+     * cleanly across BOTH cache MISS (1st render) and cache HIT (2nd render) without __PHP_Incomplete_Class errors.
+     */
+    public function test_serializing_database_cache_miss_and_hit_with_serializable_classes_false(): void
+    {
+        $admin = $this->makeUser('admin');
+        $this->actingAs($admin);
+
+        $rfx = $this->seedRetailFixture();
+        $bfx = $this->seedBatteryFixture();
+
+        // Seed lowest-stock products (sorted ASC limit 10) so NotificationBell always includes them in cached top-10
+        RetailProduct::create([
+            'product_name' => 'CacheHotfix Low Retail',
+            'quantity' => '-9999',
+            'cost_price' => '50.00',
+            'sell_price' => '80.00',
+            'status' => 'Available',
+            'product_code' => json_encode(['CH-R-LOW']),
+            'brand_id' => $rfx['brand']->id,
+            'category_id' => $rfx['category']->id,
+            'unit_id' => $rfx['unit']->id,
+            'user_id' => $admin->id,
+        ]);
+
+        BatteryProduct::create([
+            'product_name' => 'CacheHotfix Low Battery',
+            'quantity' => '-9999',
+            'cost_price' => '500.00',
+            'sell_price' => '700.00',
+            'status' => 'Available',
+            'product_code' => ['CH-B-LOW'],
+            'brand_id' => $bfx['brand']->id,
+            'category_id' => $bfx['category']->id,
+            'unit_id' => $bfx['unit']->id,
+            'user_id' => $admin->id,
+        ]);
+
+        // Seed orders with due > 0 so POS dueMap caches are non-empty
+        RetailOrder::create([
+            'order_no' => '#CH-R-'.uniqid(),
+            'sub_total' => '500.00',
+            'paid_amount' => '100.00',
+            'due_amount' => '400.00',
+            'discount_amount' => '0.00',
+            'customer_id' => $rfx['customerA']->id,
+            'invoice_date' => '2026-12-10',
+            'user_id' => $admin->id,
+        ]);
+
+        BatteryOrder::create([
+            'order_no' => '#CH-B-'.uniqid(),
+            'sub_total' => '1000.00',
+            'paid_amount' => '200.00',
+            'due_amount' => '800.00',
+            'discount_amount' => '0.00',
+            'customer_id' => $bfx['customerA']->id,
+            'invoice_date' => '2026-12-10',
+            'user_id' => $admin->id,
+        ]);
+
+        $prevDefault = config('cache.default');
+        $prevSerializable = config('cache.serializable_classes');
+
+        try {
+            config([
+                'cache.default' => 'database',
+                'cache.serializable_classes' => false,
+            ]);
+            Cache::purge('database');
+            Cache::setDefaultDriver('database');
+
+            $keys = [
+                'marss.notif.low_stock.v2.retail',
+                'marss.notif.low_stock.v2.battery',
+                'marss.retail.pos.customer_due_map.v2',
+                'marss.battery.pos.customer_due_map.v2',
+            ];
+            foreach ($keys as $k) {
+                Cache::forget($k);
+            }
+
+            // 1. NotificationBell (Retail): 1st render (Cache MISS) -> 2nd render (Cache HIT from MySQL `cache` table)
+            Livewire::test(NotificationBell::class, ['module' => 'retail'])
+                ->assertSee('CacheHotfix Low Retail');
+            Livewire::test(NotificationBell::class, ['module' => 'retail'])
+                ->assertSee('CacheHotfix Low Retail');
+
+            $cachedRetailNotif = Cache::get('marss.notif.low_stock.v2.retail');
+            $this->assertIsArray($cachedRetailNotif);
+            $this->assertIsArray($cachedRetailNotif['items']);
+            $this->assertNotEmpty($cachedRetailNotif['items']);
+            $this->assertIsArray($cachedRetailNotif['items'][0]);
+            $this->assertArrayHasKey('product_name', $cachedRetailNotif['items'][0]);
+
+            // 2. NotificationBell (Battery): MISS -> HIT
+            Livewire::test(NotificationBell::class, ['module' => 'battery'])
+                ->assertSee('CacheHotfix Low Battery');
+            Livewire::test(NotificationBell::class, ['module' => 'battery'])
+                ->assertSee('CacheHotfix Low Battery');
+
+            $cachedBatteryNotif = Cache::get('marss.notif.low_stock.v2.battery');
+            $this->assertIsArray($cachedBatteryNotif);
+            $this->assertIsArray($cachedBatteryNotif['items'][0]);
+
+            // 3. RetailPosTerminal: MISS -> HIT
+            Livewire::test(RetailPosTerminal::class)->assertOk();
+            Livewire::test(RetailPosTerminal::class)->assertOk();
+            $cachedRetailDue = Cache::get('marss.retail.pos.customer_due_map.v2');
+            $this->assertIsArray($cachedRetailDue);
+            $this->assertArrayHasKey($rfx['customerA']->id, $cachedRetailDue);
+            $this->assertIsString($cachedRetailDue[$rfx['customerA']->id]);
+
+            // 4. BatteryPosTerminal: MISS -> HIT
+            Livewire::test(BatteryPosTerminal::class)->assertOk();
+            Livewire::test(BatteryPosTerminal::class)->assertOk();
+            $cachedBatteryDue = Cache::get('marss.battery.pos.customer_due_map.v2');
+            $this->assertIsArray($cachedBatteryDue);
+            $this->assertArrayHasKey($bfx['customerA']->id, $cachedBatteryDue);
+            $this->assertIsString($cachedBatteryDue[$bfx['customerA']->id]);
+
+            // 5. Full HTTP dashboard renders TWICE consecutively (MISS + HIT on database cache store)
+            Cache::forget('marss.notif.low_stock.v2.retail');
+            $this->get(route('retail.dashboard'))->assertOk()->assertSee('CacheHotfix Low Retail');
+            $this->get(route('retail.dashboard'))->assertOk()->assertSee('CacheHotfix Low Retail');
+
+            foreach ($keys as $k) {
+                Cache::forget($k);
+            }
+        } finally {
+            config([
+                'cache.default' => $prevDefault,
+                'cache.serializable_classes' => $prevSerializable,
+            ]);
+            Cache::purge('database');
+            Cache::setDefaultDriver((string) $prevDefault);
+        }
     }
 }

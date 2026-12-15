@@ -464,13 +464,14 @@ class BatteryPosTerminal extends Component
             ->orderByDesc('id')
             ->get(['id', 'customer_id', 'customer_name', 'mobile', 'address_details', 'previous_due_amount']);
 
-        $dueMap = Cache::remember('marss.battery.pos.customer_due_map', 15, static function (): array {
+        $dueMap = Cache::remember('marss.battery.pos.customer_due_map.v2', 15, static function (): array {
             return DB::table('battery_orders')
                 ->whereNotNull('customer_id')
                 ->whereRaw("CAST(COALESCE(NULLIF(TRIM(due_amount), ''), '0') AS DECIMAL(15,2)) > 0")
                 ->groupBy('customer_id')
                 ->selectRaw("customer_id, SUM(CAST(COALESCE(NULLIF(TRIM(due_amount), ''), '0') AS DECIMAL(15,2))) AS due_sum")
                 ->pluck('due_sum', 'customer_id')
+                ->map(static fn ($v): string => (string) $v)
                 ->all();
         });
 
