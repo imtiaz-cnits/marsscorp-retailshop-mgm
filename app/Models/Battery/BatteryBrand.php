@@ -2,37 +2,28 @@
 
 namespace App\Models\Battery;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Shared\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BatteryBrand extends Model
 {
-    use HasFactory;
-
     protected $table = 'battery_brands';
 
     protected $fillable = [
         'name',
         'img_url',
-        'user_id'
+        'user_id',
     ];
 
-    protected $appends = [
-        'status'
-    ];
-
-    public function getStatusAttribute()
-    {
-        return $this->attributes['status'] ?? 'Active';
-    }
-
-    public function products()
+    public function products(): HasMany
     {
         return $this->hasMany(BatteryProduct::class, 'brand_id');
     }
 
-    public function user()
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'user_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

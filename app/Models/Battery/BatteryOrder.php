@@ -2,13 +2,14 @@
 
 namespace App\Models\Battery;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Shared\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class BatteryOrder extends Model
 {
-    use HasFactory;
-
     protected $table = 'battery_orders';
 
     protected $fillable = [
@@ -25,41 +26,36 @@ class BatteryOrder extends Model
         'order_note',
         'customer_id',
         'invoice_date',
-        'user_id'
+        'user_id',
     ];
 
-    public function customer()
+    public function customer(): BelongsTo
     {
         return $this->belongsTo(BatteryCustomer::class, 'customer_id');
     }
 
-    public function details()
+    public function details(): HasMany
     {
         return $this->hasMany(BatteryOrderDetail::class, 'order_id');
     }
 
-    public function payment()
-    {
-        return $this->hasOne(BatteryOrderPaymentDetail::class, 'order_id');
-    }
-
-    public function paymentDetails()
+    public function payments(): HasMany
     {
         return $this->hasMany(BatteryOrderPaymentDetail::class, 'order_id');
     }
 
-    public function payments()
+    public function latestPayment(): HasOne
     {
-        return $this->hasMany(BatteryOrderPaymentDetail::class, 'order_id');
+        return $this->hasOne(BatteryOrderPaymentDetail::class, 'order_id')->latestOfMany();
     }
 
-    public function productReturns()
+    public function productReturns(): HasMany
     {
         return $this->hasMany(BatteryProductReturn::class, 'order_id');
     }
 
-    public function user()
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'user_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

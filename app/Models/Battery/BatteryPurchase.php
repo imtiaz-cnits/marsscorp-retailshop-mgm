@@ -2,13 +2,13 @@
 
 namespace App\Models\Battery;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Shared\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BatteryPurchase extends Model
 {
-    use HasFactory;
-
     protected $table = 'battery_purchases';
 
     protected $fillable = [
@@ -26,31 +26,31 @@ class BatteryPurchase extends Model
         'grand_subtotal',
         'attach_document',
         'supplier_id',
-        'user_id'
+        'user_id',
     ];
 
-    public function supplier()
+    public function supplier(): BelongsTo
     {
         return $this->belongsTo(BatterySupplier::class, 'supplier_id');
     }
 
-    public function orderDetails()
+    public function orderDetails(): HasMany
     {
         return $this->hasMany(BatteryPurchaseOrderDetail::class, 'purchase_id');
     }
 
-    public function paymentDetails()
+    public function paymentDetails(): HasMany
     {
         return $this->hasMany(BatteryPurchasePaymentDetail::class, 'purchases_id');
     }
 
-    public function purchaseReturns()
+    public function purchaseReturns(): HasMany
     {
         return $this->hasMany(BatteryPurchaseReturn::class, 'purchase_id');
     }
 
-    public function user()
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'user_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

@@ -2,13 +2,12 @@
 
 namespace App\Models\Battery;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Shared\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BatteryExpense extends Model
 {
-    use HasFactory;
-
     protected $table = 'battery_expenses';
 
     protected $fillable = [
@@ -17,21 +16,21 @@ class BatteryExpense extends Model
         'expense_details',
         'date',
         'user_id',
-        'staff_id'
+        'staff_id',
     ];
 
-    public function expenseType()
+    public function expenseType(): BelongsTo
     {
         return $this->belongsTo(BatteryExpenseType::class, 'expense_type_id');
     }
 
-    public function user()
+    public function staff(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'user_id');
+        return $this->belongsTo(User::class, 'staff_id');
     }
 
-    public function staff()
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'staff_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

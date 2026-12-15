@@ -2,52 +2,51 @@
 
 namespace App\Models\Battery;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Shared\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BatteryProductReturn extends Model
 {
-    use HasFactory;
-
     protected $table = 'battery_product_returns';
 
     protected $fillable = [
         'return_number',
-        'order_id',
-        'order_detail_id',
-        'product_id',
-        'quantity',
-        'unit_price',
         'amount',
         'discount_amount',
         'due_amount',
         'date',
+        'quantity',
+        'unit_price',
+        'order_id',
+        'order_detail_id',
         'customer_id',
-        'user_id'
+        'product_id',
+        'user_id',
     ];
 
-    public function order()
+    public function order(): BelongsTo
     {
         return $this->belongsTo(BatteryOrder::class, 'order_id');
     }
 
-    public function orderDetail()
+    public function orderDetail(): BelongsTo
     {
         return $this->belongsTo(BatteryOrderDetail::class, 'order_detail_id');
     }
 
-    public function customer()
+    public function customer(): BelongsTo
     {
         return $this->belongsTo(BatteryCustomer::class, 'customer_id');
     }
 
-    public function product()
+    public function product(): BelongsTo
     {
         return $this->belongsTo(BatteryProduct::class, 'product_id');
     }
 
-    public function user()
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'user_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

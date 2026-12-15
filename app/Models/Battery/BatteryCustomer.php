@@ -2,13 +2,17 @@
 
 namespace App\Models\Battery;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Shared\District;
+use App\Models\Shared\Location;
+use App\Models\Shared\Thana;
+use App\Models\Shared\Upazila;
+use App\Models\Shared\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BatteryCustomer extends Model
 {
-    use HasFactory;
-
     protected $table = 'battery_customers';
 
     protected $fillable = [
@@ -25,46 +29,46 @@ class BatteryCustomer extends Model
         'upazila_id',
         'thana_id',
         'location_id',
-        'user_id'
+        'user_id',
     ];
 
-    public function orders()
+    public function orders(): HasMany
     {
         return $this->hasMany(BatteryOrder::class, 'customer_id');
     }
 
-    public function paymentDetails()
+    public function paymentDetails(): HasMany
     {
         return $this->hasMany(BatteryCustomerPaymentDetail::class, 'customer_id');
     }
 
-    public function productReturns()
+    public function productReturns(): HasMany
     {
         return $this->hasMany(BatteryProductReturn::class, 'customer_id');
     }
 
-    public function district()
+    public function district(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\District::class, 'district_id');
+        return $this->belongsTo(District::class, 'district_id');
     }
 
-    public function upazila()
+    public function upazila(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Upazilas::class, 'upazila_id');
+        return $this->belongsTo(Upazila::class, 'upazila_id');
     }
 
-    public function thana()
+    public function thana(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Thana::class, 'thana_id');
+        return $this->belongsTo(Thana::class, 'thana_id');
     }
 
-    public function location()
+    public function location(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Location::class, 'location_id');
+        return $this->belongsTo(Location::class, 'location_id');
     }
 
-    public function user()
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'user_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

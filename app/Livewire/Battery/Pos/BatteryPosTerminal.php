@@ -1,0 +1,511 @@
+<?php
+
+namespace App\Livewire\Battery\Pos;
+
+use App\Livewire\Concerns\AuthorizesActions;
+use App\Models\Battery\BatteryBrand;
+use App\Models\Battery\BatteryCategory;
+use App\Models\Battery\BatteryCustomer;
+use App\Models\Battery\BatteryOrder;
+use App\Models\Battery\BatteryProduct;
+use App\Models\Battery\BatteryUnit;
+use App\Services\Battery\BatterySalesService;
+use App\Services\Shared\SafeImageUploadService;
+use App\Support\Money;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+use Livewire\WithFileUploads;
+
+#[Layout('layouts::pos')]
+#[Title('Battery Point of Sale - MARSS Corporation')]
+class BatteryPosTerminal extends Component
+{
+    use AuthorizesActions;
+    use WithFileUploads;
+
+    public string $search = '';
+
+    public string $barcodeInput = '';
+
+    public string $brandFilter = '';
+
+    public string $categoryFilter = '';
+
+    public ?int $customer_id = null;
+
+    public string $invoice_date = '';
+
+    public string $discount_type = 'fixed';
+
+    public string $discount_value = '0';
+
+    public string $delivery_charge = '0';
+
+    public string $exchange_amount = '0';
+
+    public string $paid_amount = '0';
+
+    public string $payment_method = 'Cash';
+
+    public string $transaction_id = '';
+
+    public string $order_note = '';
+
+    public int $productLimit = 40;
+
+    /** @var array<int, array{product_id: int, product_name: string, stock: int, cost_price: string, selling_price: string, quantity: int}> */
+    public array $cart = [];
+
+    public bool $showCustomerModal = false;
+
+    public string $newCustName = '';
+
+    public string $newCustMobile = '';
+
+    public string $newCustEmail = '';
+
+    public string $newCustNid = '';
+
+    public string $newCustPrevDue = '0';
+
+    public string $newCustAddress = '';
+
+    public $newCustPhoto = null;
+
+    public bool $showProductModal = false;
+
+    public string $newProdName = '';
+
+    public string $newProdCode = '';
+
+    public string $newProdQty = '1';
+
+    public string $newProdCost = '0';
+
+    public string $newProdSell = '0';
+
+    public ?int $newProdBrandId = null;
+
+    public ?int $newProdCategoryId = null;
+
+    public ?int $newProdUnitId = null;
+
+    public function mount(): void
+    {
+        $this->authorizePermission('pos_terminal');
+        $this->invoice_date = Carbon::today()->toDateString();
+    }
+
+    public function selectBrand(string $brandId = ''): void
+    {
+        $this->brandFilter = $brandId;
+        $this->productLimit = 40;
+    }
+
+    public function loadMoreProducts(): void
+    {
+        $this->productLimit = min(200, max(1, $this->productLimit) + 25);
+    }
+
+    public function selectCustomer(?int $id): void
+    {
+        $this->customer_id = $id ?: null;
+    }
+
+    public function generateQuickBarcode(): void
+    {
+        $this->newProdCode = 'BAT-'.mt_rand(100000, 999999);
+    }
+
+    public function scanBarcode(?string $code = null): void
+    {
+        $lookup = trim((string) ($code ?? ($this->barcodeInput !== '' ? $this->barcodeInput : $this->search)));
+        if ($lookup === '') {
+            return;
+        }
+
+        $product = BatteryProduct::query()
+            ->where('product_code', 'like', '%'.$lookup.'%')
+            ->orWhere('product_name', $lookup)
+            ->first();
+
+        if (! $product) {
+            $matches = BatteryProduct::query()
+                ->where('product_name', 'like', '%'.$lookup.'%')
+                ->orWhere('product_code', 'like', '%'.$lookup.'%')
+                ->limit(2)
+                ->get();
+            if ($matches->count() === 1) {
+                $product = $matches->first();
+            }
+        }
+
+        if (! $product) {
+            $this->dispatch('toast', type: 'error', message: "Battery product '{$lookup}' not found.");
+
+            return;
+        }
+
+        $this->addToCart($product->id);
+        $this->barcodeInput = '';
+        $this->search = '';
+    }
+
+    public function addToCart(int $productId): void
+    {
+        $user = $this->authorizePermission('pos_terminal');
+        $product = BatteryProduct::find($productId);
+        if (! $product) {
+            return;
+        }
+
+        $stock = (int) round((float) ($product->quantity ?? 0));
+        if ($stock <= 0) {
+            $this->dispatch('toast', type: 'error', message: "'{$product->product_name}' is out of stock (Qty: {$stock} Pcs).");
+
+            return;
+        }
+
+        foreach ($this->cart as $idx => $item) {
+            if ($item['product_id'] === $product->id) {
+                if ($stock < $item['quantity'] + 1) {
+                    $this->dispatch('toast', type: 'error', message: "Only {$stock} Pcs available.");
+
+                    return;
+                }
+                $this->cart[$idx]['quantity']++;
+                $this->dispatch('pos-beep');
+
+                return;
+            }
+        }
+
+        $defaultPrice = Money::cmp($product->sell_price ?? 0, 0) > 0
+            ? Money::round($product->sell_price)
+            : Money::round($product->cost_price ?? 0);
+
+        $cartItem = [
+            'product_id' => $product->id,
+            'product_name' => (string) $product->product_name,
+            'stock' => $stock,
+            'selling_price' => $defaultPrice,
+            'quantity' => 1,
+        ];
+        if ($user->canViewProfit()) {
+            $cartItem['cost_price'] = Money::round($product->cost_price ?? 0);
+        }
+        $this->cart[] = $cartItem;
+        $this->dispatch('pos-beep');
+    }
+
+    public function incrementQty(int $idx): void
+    {
+        if (! isset($this->cart[$idx])) {
+            return;
+        }
+        $currentQty = max(0, (int) ($this->cart[$idx]['quantity'] ?? 0));
+        $stock = (int) ($this->cart[$idx]['stock'] ?? 0);
+        if ($currentQty + 1 > $stock) {
+            $name = (string) ($this->cart[$idx]['product_name'] ?? 'Product');
+            $this->dispatch('toast', type: 'error', message: "Only {$stock} Pcs available in stock for '{$name}'.");
+
+            return;
+        }
+        $this->cart[$idx]['quantity'] = $currentQty + 1;
+    }
+
+    public function decrementQty(int $idx): void
+    {
+        if (! isset($this->cart[$idx])) {
+            return;
+        }
+        $currentQty = (int) ($this->cart[$idx]['quantity'] ?? 1);
+        if ($currentQty <= 1) {
+            $this->cart[$idx]['quantity'] = 1;
+            $this->dispatch('toast', type: 'error', message: 'Quantity cannot be less than 1. Click trash icon to remove.');
+
+            return;
+        }
+        $this->cart[$idx]['quantity'] = $currentQty - 1;
+    }
+
+    public function removeItem(int $idx): void
+    {
+        unset($this->cart[$idx]);
+        $this->cart = array_values($this->cart);
+    }
+
+    public function clearCart(): void
+    {
+        $this->cart = [];
+        $this->discount_type = 'fixed';
+        $this->discount_value = '0';
+        $this->delivery_charge = '0';
+        $this->exchange_amount = '0';
+        $this->paid_amount = '0';
+        $this->order_note = '';
+        $this->transaction_id = '';
+    }
+
+    public function restoreHeldOrder(array $data): void
+    {
+        $user = $this->authorizePermission('pos_terminal');
+        $this->customer_id = ! empty($data['customer_id']) ? (int) $data['customer_id'] : null;
+        $this->invoice_date = ! empty($data['invoice_date']) ? (string) $data['invoice_date'] : Carbon::today()->toDateString();
+        $this->discount_type = ($data['discount_type'] ?? 'fixed') === 'percent' ? 'percent' : 'fixed';
+        $this->discount_value = (string) ($data['discount_value'] ?? '0');
+        $this->delivery_charge = (string) ($data['delivery_charge'] ?? '0');
+        $this->exchange_amount = (string) ($data['exchange_amount'] ?? '0');
+        $this->paid_amount = (string) ($data['paid_amount'] ?? '0');
+        $this->order_note = (string) ($data['order_note'] ?? '');
+        $restoredCart = is_array($data['cart'] ?? null) ? array_values($data['cart']) : [];
+        if (! $user->canViewProfit()) {
+            $restoredCart = array_map(function ($line) {
+                if (is_array($line)) {
+                    unset($line['cost_price']);
+                }
+
+                return $line;
+            }, $restoredCart);
+        }
+        $this->cart = $restoredCart;
+        $this->dispatch('toast', type: 'success', message: 'Held Battery invoice restored to POS!');
+    }
+
+    public function payExact(): void
+    {
+        $this->paid_amount = $this->netPayable();
+    }
+
+    public function itemsTotal(): string
+    {
+        $sum = '0.00';
+        foreach ($this->cart as $line) {
+            $sum = Money::add($sum, Money::mul($line['selling_price'] ?? 0, max(0, (int) ($line['quantity'] ?? 0))));
+        }
+
+        return $sum;
+    }
+
+    public function subTotal(): string
+    {
+        return $this->itemsTotal();
+    }
+
+    public function discountAmount(): string
+    {
+        $items = $this->itemsTotal();
+
+        return $this->discount_type === 'percent'
+            ? Money::min(Money::percent($items, $this->discount_value), $items)
+            : Money::min(Money::maxZero($this->discount_value), $items);
+    }
+
+    public function netPayable(): string
+    {
+        $afterDiscAndDelivery = Money::maxZero(
+            Money::add(
+                Money::sub($this->itemsTotal(), $this->discountAmount()),
+                Money::maxZero($this->delivery_charge)
+            )
+        );
+        $exchange = Money::min(Money::maxZero($this->exchange_amount), $afterDiscAndDelivery);
+
+        return Money::maxZero(Money::sub($afterDiscAndDelivery, $exchange));
+    }
+
+    public function dueAmount(): string
+    {
+        return Money::maxZero(Money::sub($this->netPayable(), Money::maxZero($this->paid_amount)));
+    }
+
+    public function createQuickCustomer(): void
+    {
+        $this->authorizePermission('customer_list');
+
+        $this->validate([
+            'newCustName' => ['required', 'string', 'max:150'],
+            'newCustMobile' => ['required', 'string', 'max:30'],
+            'newCustEmail' => ['nullable', 'email', 'max:150'],
+            'newCustNid' => ['nullable', 'string', 'max:60'],
+            'newCustPrevDue' => ['nullable', 'numeric', 'min:0'],
+            'newCustAddress' => ['nullable', 'string', 'max:255'],
+            'newCustPhoto' => ['nullable', 'image', 'max:1024'],
+        ]);
+
+        $photoUrl = null;
+        if ($this->newCustPhoto) {
+            $photoUrl = app(SafeImageUploadService::class)->store($this->newCustPhoto, 'battery_customers');
+        }
+
+        $maxId = (int) (BatteryCustomer::max('id') ?? 0);
+        $c = BatteryCustomer::create([
+            'customer_id' => '#BCus'.str_pad((string) ($maxId + 1), 5, '0', STR_PAD_LEFT),
+            'customer_name' => trim($this->newCustName),
+            'mobile' => trim($this->newCustMobile),
+            'email' => trim($this->newCustEmail) ?: null,
+            'nid' => trim($this->newCustNid) ?: null,
+            'address_details' => trim($this->newCustAddress),
+            'previous_due_amount' => Money::round($this->newCustPrevDue ?: 0),
+            'img_url' => $photoUrl,
+            'date' => Carbon::today()->toDateString(),
+            'user_id' => Auth::id(),
+        ]);
+        $this->customer_id = $c->id;
+        $this->reset(['newCustName', 'newCustMobile', 'newCustEmail', 'newCustNid', 'newCustPrevDue', 'newCustAddress', 'newCustPhoto', 'showCustomerModal']);
+        $this->dispatch('toast', type: 'success', message: "Battery customer '{$c->customer_name}' added!");
+    }
+
+    public function createQuickProduct(): void
+    {
+        $this->authorizePermission('product_list');
+
+        $this->validate([
+            'newProdName' => ['required', 'string', 'max:200'],
+            'newProdQty' => ['required', 'numeric', 'min:0'],
+            'newProdCost' => ['required', 'numeric', 'min:0'],
+            'newProdSell' => ['required', 'numeric', 'min:0'],
+        ]);
+        $code = trim($this->newProdCode) ?: ('BAT-'.mt_rand(100000, 999999));
+        $brandId = $this->newProdBrandId ?: (BatteryBrand::query()->value('id') ?? BatteryBrand::create(['name' => 'General', 'user_id' => Auth::id()])->id);
+        $categoryId = $this->newProdCategoryId ?: (BatteryCategory::query()->value('id') ?? BatteryCategory::create(['name' => 'General', 'user_id' => Auth::id()])->id);
+        $unitId = $this->newProdUnitId ?: BatteryUnit::query()->value('id');
+        $p = BatteryProduct::create([
+            'product_name' => trim($this->newProdName),
+            'product_code' => [$code],
+            'quantity' => (string) (int) $this->newProdQty,
+            'cost_price' => Money::round($this->newProdCost),
+            'sell_price' => Money::round($this->newProdSell),
+            'brand_id' => $brandId,
+            'category_id' => $categoryId,
+            'unit_id' => $unitId,
+            'status' => 'active',
+            'user_id' => Auth::id(),
+        ]);
+        if ((int) $this->newProdQty > 0) {
+            $this->addToCart($p->id);
+        }
+        $this->reset(['newProdName', 'newProdCode', 'newProdQty', 'newProdCost', 'newProdSell', 'newProdBrandId', 'newProdCategoryId', 'newProdUnitId', 'showProductModal']);
+        $this->dispatch('toast', type: 'success', message: "Battery product '{$p->product_name}' added!");
+    }
+
+    public function closeModals(): void
+    {
+        $this->reset(['newCustPhoto']);
+        $this->showCustomerModal = false;
+        $this->showProductModal = false;
+    }
+
+    public function completeSale(BatterySalesService $salesService): void
+    {
+        $this->authorizePermission('pos_terminal');
+
+        if (empty($this->cart)) {
+            $this->dispatch('toast', type: 'error', message: 'Add at least one product to cart to place order.');
+
+            return;
+        }
+        if (! $this->customer_id) {
+            $this->dispatch('toast', type: 'error', message: '⚠️ অনুগ্রহ করে কাস্টমার সিলেক্ট অথবা তৈরি করুন!');
+
+            return;
+        }
+
+        try {
+            $order = $salesService->createOrder([
+                'customer_id' => $this->customer_id,
+                'invoice_date' => $this->invoice_date ?: Carbon::today()->toDateString(),
+                'delivery_charge' => $this->delivery_charge,
+                'discount_type' => $this->discount_type,
+                'discount_rate' => $this->discount_type === 'percent' ? $this->discount_value : null,
+                'discount_amount' => $this->discount_type === 'fixed' ? Money::maxZero($this->discount_value) : null,
+                'exchange_amount' => Money::maxZero($this->exchange_amount),
+                'paid_amount' => $this->paid_amount,
+                'payment_method' => $this->payment_method,
+                'transaction_id' => $this->transaction_id ?: null,
+                'order_note' => $this->order_note ?: null,
+                'items' => array_map(fn ($l) => [
+                    'product_id' => $l['product_id'],
+                    'quantity' => (int) $l['quantity'],
+                    'selling_price' => $l['selling_price'],
+                ], $this->cart),
+            ], (int) Auth::id());
+
+            $this->clearCart();
+            $this->dispatch('toast', type: 'success', message: "Battery Invoice {$order->order_no} created!");
+            $this->redirect(route('battery.invoice.show', $order->id));
+        } catch (\Throwable $e) {
+            $this->dispatch('toast', type: 'error', message: $e->getMessage());
+        }
+    }
+
+    public function render()
+    {
+        $baseQuery = BatteryProduct::with(['brand', 'category', 'unit'])
+            ->when($this->search !== '', function ($q) {
+                $t = '%'.trim($this->search).'%';
+                $q->where(fn ($sub) => $sub->where('product_name', 'like', $t)->orWhere('product_code', 'like', $t));
+            })
+            ->when($this->brandFilter !== '', fn ($q) => $q->where('brand_id', (int) $this->brandFilter))
+            ->when($this->categoryFilter !== '', fn ($q) => $q->where('category_id', (int) $this->categoryFilter))
+            ->orderByDesc('id');
+
+        $safeLimit = max(1, min(200, $this->productLimit ?: 40));
+        $totalMatchingProducts = (clone $baseQuery)->count();
+        $products = $baseQuery->limit($safeLimit)->get();
+
+        // NEW-32: Avoid unbounded correlated withSum('orders', 'due_amount') across all customers on every cart click.
+        $customers = BatteryCustomer::query()
+            ->orderByDesc('id')
+            ->get(['id', 'customer_id', 'customer_name', 'mobile', 'address_details', 'previous_due_amount']);
+
+        $dueMap = Cache::remember('marss.battery.pos.customer_due_map', 15, static function (): array {
+            return DB::table('battery_orders')
+                ->whereNotNull('customer_id')
+                ->whereRaw("CAST(COALESCE(NULLIF(TRIM(due_amount), ''), '0') AS DECIMAL(15,2)) > 0")
+                ->groupBy('customer_id')
+                ->selectRaw("customer_id, SUM(CAST(COALESCE(NULLIF(TRIM(due_amount), ''), '0') AS DECIMAL(15,2))) AS due_sum")
+                ->pluck('due_sum', 'customer_id')
+                ->all();
+        });
+
+        foreach ($customers as $c) {
+            $c->orders_due_sum = $dueMap[$c->id] ?? 0;
+        }
+
+        $selectedCustomer = $this->customer_id
+            ? $customers->firstWhere('id', $this->customer_id)
+            : null;
+        if ($selectedCustomer) {
+            $selectedCustomer->orders_due_sum = BatteryOrder::where('customer_id', $selectedCustomer->id)
+                ->selectRaw("COALESCE(SUM(CAST(COALESCE(NULLIF(TRIM(due_amount), ''), '0') AS DECIMAL(15,2))), 0) AS due_sum")
+                ->value('due_sum') ?? 0;
+        }
+
+        $user = Auth::user();
+        $canViewProfit = (bool) $user?->canViewProfit();
+
+        return view('livewire.battery.pos.battery-pos-terminal', [
+            'products' => $products,
+            'totalMatchingProducts' => $totalMatchingProducts,
+            'brands' => BatteryBrand::orderBy('id')->get(),
+            'categories' => BatteryCategory::orderBy('name')->get(),
+            'units' => BatteryUnit::orderBy('id')->get(),
+            'customers' => $customers,
+            'selectedCustomer' => $selectedCustomer,
+            'itemsTotal' => $this->itemsTotal(),
+            'subTotal' => $this->subTotal(),
+            'discountAmt' => $this->discountAmount(),
+            'netPayable' => $this->netPayable(),
+            'dueAmt' => $this->dueAmount(),
+            'canViewProfit' => $canViewProfit,
+            'canCreateProduct' => (bool) $user?->canAccess('product_list'),
+            'canCreateCustomer' => (bool) $user?->canAccess('customer_list'),
+        ]);
+    }
+}

@@ -2,13 +2,12 @@
 
 namespace App\Models\Battery;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Shared\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BatteryPurchasePaymentDetail extends Model
 {
-    use HasFactory;
-
     protected $table = 'battery_purchase_payment_details';
 
     protected $fillable = [
@@ -19,16 +18,16 @@ class BatteryPurchasePaymentDetail extends Model
         'purchase_due_collection_date',
         'payment_method',
         'payment_status',
-        'user_id'
+        'user_id',
     ];
 
-    public function purchase()
+    public function purchase(): BelongsTo
     {
         return $this->belongsTo(BatteryPurchase::class, 'purchases_id');
     }
 
-    public function user()
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'user_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

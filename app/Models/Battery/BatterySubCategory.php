@@ -2,42 +2,33 @@
 
 namespace App\Models\Battery;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Shared\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BatterySubCategory extends Model
 {
-    use HasFactory;
-
     protected $table = 'battery_sub_categories';
 
     protected $fillable = [
         'name',
         'category_id',
-        'user_id'
+        'user_id',
     ];
 
-    protected $appends = [
-        'sub_category_name'
-    ];
-
-    public function getSubCategoryNameAttribute()
-    {
-        return $this->attributes['name'] ?? null;
-    }
-
-    public function category()
+    public function category(): BelongsTo
     {
         return $this->belongsTo(BatteryCategory::class, 'category_id');
     }
 
-    public function products()
+    public function products(): HasMany
     {
         return $this->hasMany(BatteryProduct::class, 'sub_category_id');
     }
 
-    public function user()
+    public function user(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\User::class, 'user_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

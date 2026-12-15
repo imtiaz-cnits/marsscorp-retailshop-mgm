@@ -1,30 +1,40 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+@import '@fortawesome/fontawesome-free/css/all.min.css';
+@import 'flatpickr/dist/flatpickr.min.css';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+
+@custom-variant dark (&:where(.dark, .dark *, [light-mode="dark"], [light-mode="dark"] *));
+
+@theme {
+    --font-sans: 'Valley Sans', 'Baloo Da 2', ui-sans-serif, system-ui, sans-serif;
+    --color-brand-50: #f0fdf4;
+    --color-brand-100: #dcfce7;
+    --color-brand-200: #bbf7d0;
+    --color-brand-300: #86efac;
+    --color-brand-400: #4ade80;
+    --color-brand-500: #22c55e;
+    --color-brand-600: #16a34a;
+    --color-brand-700: #15803d;
+    --color-brand-800: #166534;
+    --color-brand-900: #14532d;
+}
 
 @layer base {
-    :root {
-        --primary-font: "Valley Sans", "Baloo Da 2", sans-serif;
-        --english-font: "Valley Sans", sans-serif;
-        --bangla-font: "Baloo Da 2", sans-serif;
-        --primary-color: #15803d;
+    html, body {
+        font-family: 'Valley Sans', 'Baloo Da 2', ui-sans-serif, system-ui, sans-serif;
     }
 
-    * {
-        font-family: var(--primary-font);
-    }
-
-    body {
-        font-family: var(--primary-font);
-        color: #0f172a;
-        background-color: #f8fafc;
-    }
-
-    /* Custom Slim Scrollbars */
     ::-webkit-scrollbar {
         width: 6px;
         height: 6px;
-        background-color: #f1f5f9;
+    }
+
+    ::-webkit-scrollbar-track {
+        background: transparent;
     }
 
     ::-webkit-scrollbar-thumb {
@@ -35,279 +45,1010 @@
     ::-webkit-scrollbar-thumb:hover {
         background-color: #16a34a;
     }
+
+    .dark ::-webkit-scrollbar-thumb {
+        background-color: #334155;
+    }
 }
 
-@layer components {
+/* =========================================================
+   1. UNIFIED UI BORDER, CUSTOM SELECT & FILTER DROPDOWNS
+   ========================================================= */
+.unified-ui-border {
+    border: 1.5px solid #cbd5e1 !important;
+}
+.dark .unified-ui-border,
+[light-mode="dark"] .unified-ui-border {
+    border-color: #334155 !important;
+}
 
-    /* Modern Tailwind Modal System (100% Bootstrap-compatible markup) */
-    .modal {
-        position: fixed;
-        inset: 0;
-        z-index: 1060 !important;
-        display: none;
-        align-items: center;
-        justify-content: center;
-        background-color: transparent !important;
-        backdrop-filter: none !important;
-        padding: 1rem;
-        overflow-y: auto;
+/* Custom styling for native <select> elements so they look like the reference custom select */
+select:not(.no-custom-select) {
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.65rem center;
+    background-size: 13px 13px;
+    padding-right: 2rem !important;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+select:not(.no-custom-select):hover {
+    border-color: #16a34a !important;
+}
+select:not(.no-custom-select):focus {
+    border-color: #15803d !important;
+    box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.18) !important;
+    outline: none !important;
+}
+.dark select:not(.no-custom-select),
+[light-mode="dark"] select:not(.no-custom-select) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+}
+
+/* Custom Filter Dropdown (Reference Brand/Product/Purchase/Invoice filter style) */
+.custom-filter-dropdown {
+    position: relative;
+}
+.custom-filter-dropdown .select-menu {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 100%;
+    width: max-content;
+    max-width: 280px;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 12px;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.06);
+    padding: 6px;
+    z-index: 1050;
+}
+.dark .custom-filter-dropdown .select-menu,
+[light-mode="dark"] .custom-filter-dropdown .select-menu {
+    background: #1e293b;
+    border-color: #334155;
+    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+}
+.custom-filter-dropdown .select-option-item {
+    padding: 8px 12px;
+    font-size: 13px;
+    color: #334155;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 6px;
+    border-left: 4px solid transparent;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    transition: all 0.15s ease-in-out;
+    margin-bottom: 2px;
+}
+.custom-filter-dropdown .select-option-item:hover {
+    background-color: #f0fdf4;
+    color: #15803d;
+    border-left-color: #16a34a;
+}
+.custom-filter-dropdown .select-option-item.active {
+    background-color: #dcfce7;
+    color: #15803d;
+    border-left-color: #16a34a;
+    font-weight: 700;
+}
+.dark .custom-filter-dropdown .select-option-item,
+[light-mode="dark"] .custom-filter-dropdown .select-option-item {
+    color: #cbd5e1;
+}
+.dark .custom-filter-dropdown .select-option-item:hover,
+[light-mode="dark"] .custom-filter-dropdown .select-option-item:hover {
+    background-color: #334155;
+    color: #4ade80;
+    border-left-color: #22c55e;
+}
+.dark .custom-filter-dropdown .select-option-item.active,
+[light-mode="dark"] .custom-filter-dropdown .select-option-item.active {
+    background-color: rgba(34, 197, 94, 0.15);
+    color: #4ade80;
+    border-left-color: #22c55e;
+}
+
+/* =========================================================
+   2. EXPORT BUTTONS (Copy, CSV, Excel, PDF, Print)
+   ========================================================= */
+.export-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+.export-btn:active {
+    transform: scale(0.97);
+}
+.export-btn--copy  { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+.export-btn--copy:hover  { background: #e2e8f0; border-color: #94a3b8; color: #0f172a; }
+.export-btn--csv   { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+.export-btn--csv:hover   { background: #d1fae5; border-color: #34d399; }
+.export-btn--excel { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
+.export-btn--excel:hover { background: #dcfce7; border-color: #4ade80; }
+.export-btn--pdf   { background: #fff1f2; color: #be123c; border-color: #fecaca; }
+.export-btn--pdf:hover   { background: #ffe4e6; border-color: #f87171; }
+.export-btn--print { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.export-btn--print:hover { background: #dbeafe; border-color: #60a5fa; }
+
+.dark .export-btn--copy,  [light-mode="dark"] .export-btn--copy  { background: #1e293b; color: #94a3b8; border-color: #334155; }
+.dark .export-btn--copy:hover, [light-mode="dark"] .export-btn--copy:hover { background: #334155; color: #f8fafc; }
+.dark .export-btn--csv,   [light-mode="dark"] .export-btn--csv   { background: #022c1e; color: #34d399; border-color: #064e3b; }
+.dark .export-btn--csv:hover, [light-mode="dark"] .export-btn--csv:hover { background: #064e3b; }
+.dark .export-btn--excel, [light-mode="dark"] .export-btn--excel { background: #022c1e; color: #4ade80; border-color: #065f46; }
+.dark .export-btn--excel:hover, [light-mode="dark"] .export-btn--excel:hover { background: #065f46; }
+.dark .export-btn--pdf,   [light-mode="dark"] .export-btn--pdf   { background: #3b0006; color: #f87171; border-color: #7f1d1d; }
+.dark .export-btn--pdf:hover, [light-mode="dark"] .export-btn--pdf:hover { background: #7f1d1d; }
+.dark .export-btn--print, [light-mode="dark"] .export-btn--print { background: #0c1a3b; color: #60a5fa; border-color: #1e3a5f; }
+.dark .export-btn--print:hover, [light-mode="dark"] .export-btn--print:hover { background: #1e3a5f; }
+
+/* =========================================================
+   3. SMART PAGINATION & DISPLAY INFO FOOTER
+   ========================================================= */
+.custom-pagination-btn {
+    min-width: 36px;
+    height: 36px;
+    padding: 0 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 10px;
+    border: 1.5px solid #cbd5e1;
+    background-color: #ffffff;
+    color: #475569;
+    transition: all 0.2s ease-in-out;
+    text-decoration: none;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+.custom-pagination-btn:hover:not(.disabled):not(.active) {
+    background-color: #f1f5f9;
+    color: #0f172a;
+    border-color: #94a3b8;
+}
+.custom-pagination-btn.active {
+    background: linear-gradient(135deg, #16a34a, #15803d) !important;
+    color: #ffffff !important;
+    border-color: #16a34a !important;
+    box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3) !important;
+    font-weight: 700;
+}
+.custom-pagination-btn.disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background-color: #f8fafc;
+    border-color: #cbd5e1;
+    color: #94a3b8;
+}
+.dark .custom-pagination-btn,
+[light-mode="dark"] .custom-pagination-btn {
+    background-color: #1e293b;
+    border-color: #334155;
+    color: #cbd5e1;
+}
+.dark .custom-pagination-btn:hover:not(.disabled):not(.active),
+[light-mode="dark"] .custom-pagination-btn:hover:not(.disabled):not(.active) {
+    background-color: #334155;
+    color: #ffffff;
+}
+.dark .custom-pagination-btn.disabled,
+[light-mode="dark"] .custom-pagination-btn.disabled {
+    background-color: #0f172a;
+    border-color: #1e293b;
+    color: #475569;
+}
+
+/* =========================================================
+   4. TABLE HEADERS & INTERACTIVE COLUMN SORTING
+   ========================================================= */
+table thead.bg-\[\#15803d\] th {
+    background-color: #15803d;
+    color: #ffffff;
+    font-weight: 700;
+    user-select: none;
+}
+table thead th[data-sortable="true"] {
+    cursor: pointer;
+    position: relative;
+    transition: background-color 0.15s ease;
+}
+table thead th[data-sortable="true"]:hover {
+    background-color: #166534 !important;
+    color: #ffffff !important;
+}
+table thead th[data-sortable="true"]:hover .sort-icon {
+    color: #ffffff !important;
+    opacity: 0.9;
+}
+table thead th .sort-icon {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 4px;
+    font-size: 10px;
+    opacity: 0.55;
+    vertical-align: middle;
+}
+table thead th[data-sort-dir="asc"] .sort-icon,
+table thead th[data-sort-dir="desc"] .sort-icon {
+    opacity: 1;
+    color: #fde047;
+}
+
+/* =========================================================
+   5. SIDEBAR COLLAPSED FLYOUT, MINI-TOOLTIP & RED LOGOUT
+   ========================================================= */
+.sidebar-active-gradient {
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.92) 0%, rgba(5, 150, 105, 0.95) 100%) !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.35) !important;
+    border-left: 3px solid #a7f3d0 !important;
+}
+.sidebar-active-parent {
+    background: rgba(255, 255, 255, 0.15) !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+    border-left: 3px solid #34d399 !important;
+}
+
+/* Vibrant Red Logout Button in Sidebar */
+.sidebar-logout-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 14px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+    color: #ffffff !important;
+    font-size: 13.5px;
+    font-weight: 700;
+    border: 1px solid rgba(252, 165, 165, 0.4) !important;
+    box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35) !important;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-decoration: none;
+}
+.sidebar-logout-btn:hover {
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
+    color: #ffffff !important;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(220, 38, 38, 0.48) !important;
+}
+.sidebar-logout-btn i,
+.sidebar-logout-btn span {
+    color: #ffffff !important;
+}
+
+/* Default (Expanded Sidebar): Hide flyouts & mini-tooltips */
+.sidebar-flyout,
+.sidebar-mini-tooltip {
+    display: none;
+}
+
+/* Collapsed Sidebar (70px) Rules — Vertical Scroll with Thin Scrollbar + Fixed Escaping Flyouts */
+@media (min-width: 1024px) {
+    aside.sidebar-is-collapsed {
+        transform: none !important;
+        overflow: visible !important;
     }
+}
 
-    .modal-backdrop {
-        position: fixed;
-        inset: 0;
-        z-index: 1050 !important;
-        background-color: rgba(15, 23, 42, 0.65) !important;
-        backdrop-filter: blur(4px) !important;
+aside.sidebar-is-collapsed #sidebar-slider-wrapper {
+    overflow: hidden !important;
+    min-height: 0;
+}
+
+aside.sidebar-is-collapsed #sidebar-main-panel {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    transform: none !important;
+    pointer-events: auto !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(167, 243, 208, 0.45) transparent;
+}
+
+/* Sleek Ultra-Thin Scrollbar inside Sidebar Panels (Collapsed & Expanded) */
+#sidebar-main-panel,
+.sidebar-submenu-panel {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(167, 243, 208, 0.4) transparent;
+}
+#sidebar-main-panel::-webkit-scrollbar,
+.sidebar-submenu-panel::-webkit-scrollbar {
+    width: 3px;
+}
+#sidebar-main-panel::-webkit-scrollbar-track,
+.sidebar-submenu-panel::-webkit-scrollbar-track {
+    background: transparent;
+}
+#sidebar-main-panel::-webkit-scrollbar-thumb,
+.sidebar-submenu-panel::-webkit-scrollbar-thumb {
+    background-color: rgba(167, 243, 208, 0.45);
+    border-radius: 9999px;
+}
+#sidebar-main-panel::-webkit-scrollbar-thumb:hover,
+.sidebar-submenu-panel::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(167, 243, 208, 0.85);
+}
+
+aside.sidebar-is-collapsed .sidebar-submenu-panel {
+    display: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+aside.sidebar-is-collapsed .sidebar-item {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    position: relative;
+}
+
+aside.sidebar-is-collapsed .sidebar-link,
+aside.sidebar-is-collapsed .sidebar-drilldown-trigger {
+    width: 44px !important;
+    height: 44px !important;
+    margin: 2px auto !important;
+    padding: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 10px !important;
+}
+
+aside.sidebar-is-collapsed .sidebar-link i,
+aside.sidebar-is-collapsed .sidebar-drilldown-trigger i {
+    margin: 0 !important;
+    width: auto !important;
+    font-size: 16px !important;
+}
+
+aside.sidebar-is-collapsed .sidebar-label,
+aside.sidebar-is-collapsed .sidebar-arrow {
+    display: none !important;
+}
+
+aside.sidebar-is-collapsed .sidebar-logout-btn {
+    width: 44px !important;
+    height: 44px !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+}
+
+/* Collapsed Flyout Dropdown Box & Mini Tooltip (Hidden inside scrollable <aside>, rendered at ROOT document.body via #marss-sidebar-portal!) */
+aside.sidebar-is-collapsed .sidebar-item.has-submenu .sidebar-flyout,
+aside.sidebar-is-collapsed .sidebar-item .sidebar-mini-tooltip,
+aside.sidebar-is-collapsed .sidebar-bottom-logout .sidebar-mini-tooltip {
+    display: none !important;
+}
+
+/* Root-Level Sidebar Portal (Always on top of everything, never clipped by vertical scroll) */
+#marss-sidebar-portal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 999999;
+    pointer-events: none;
+}
+#marss-sidebar-portal .portal-flyout {
+    position: fixed;
+    width: 235px;
+    padding: 8px;
+    border-radius: 14px;
+    background: linear-gradient(145deg, rgba(6, 78, 59, 0.99), rgba(4, 120, 87, 0.99));
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    box-shadow: 0 22px 44px -10px rgba(2, 44, 34, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+    pointer-events: auto;
+    animation: marssPortalIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#marss-sidebar-portal .portal-flyout.flyout-wide {
+    width: 265px;
+}
+#marss-sidebar-portal .portal-flyout::before {
+    content: "";
+    position: absolute;
+    top: -12px;
+    bottom: -12px;
+    left: -18px;
+    width: 20px;
+    background: transparent;
+}
+#marss-sidebar-portal .portal-flyout::after {
+    content: "";
+    position: absolute;
+    top: var(--caret-top, 16px);
+    left: -6px;
+    width: 11px;
+    height: 11px;
+    background: #065f46;
+    border-left: 1px solid rgba(52, 211, 153, 0.45);
+    border-bottom: 1px solid rgba(52, 211, 153, 0.45);
+    transform: rotate(45deg);
+    border-bottom-left-radius: 2px;
+}
+#marss-sidebar-portal .portal-tooltip {
+    position: fixed;
+    transform: translateY(-50%);
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #064e3b, #047857);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    box-shadow: 0 12px 28px -5px rgba(2, 44, 34, 0.65);
+    pointer-events: none;
+}
+#marss-sidebar-portal .portal-tooltip::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: -5px;
+    width: 9px;
+    height: 9px;
+    background: #064e3b;
+    border-left: 1px solid rgba(52, 211, 153, 0.4);
+    border-bottom: 1px solid rgba(52, 211, 153, 0.4);
+    transform: translateY(-50%) rotate(45deg);
+}
+@keyframes marssPortalIn {
+    from { opacity: 0; transform: translateX(8px) scale(0.97); }
+    to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+/* Flyout Submenu Links */
+.sidebar-flyout-link {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: rgba(241, 245, 249, 0.92);
+    text-decoration: none;
+    transition: all 0.16s ease;
+    cursor: pointer;
+}
+.sidebar-flyout-link:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #ffffff;
+    transform: translateX(3px);
+}
+.sidebar-flyout-link.active-flyout-link {
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.88), rgba(5, 150, 105, 0.92));
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+}
+
+/* =========================================================
+   5A. GLOBAL CUSTOM SELECT DROPDOWN (MARSS Theme + Auto Search > 8 Options)
+   ========================================================= */
+.marss-cs-native-hidden {
+    position: absolute !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+}
+.marss-cs-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+}
+.marss-cs-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    background-color: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    color: #1e293b;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    user-select: none;
+}
+.marss-cs-trigger:hover {
+    border-color: #16a34a;
+}
+.marss-cs-trigger.is-open,
+.marss-cs-trigger:focus {
+    border-color: #15803d;
+    box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.16);
+    outline: none;
+}
+.marss-cs-trigger-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
+}
+.marss-cs-trigger-caret {
+    flex-shrink: 0;
+    color: #64748b;
+    transition: transform 0.18s ease;
+    font-size: 11px;
+}
+.marss-cs-trigger.is-open .marss-cs-trigger-caret {
+    transform: rotate(180deg);
+    color: #15803d;
+}
+.dark .marss-cs-trigger,
+[light-mode="dark"] .marss-cs-trigger {
+    background-color: #1e293b;
+    border-color: #334155;
+    color: #f1f5f9;
+}
+.dark .marss-cs-trigger:hover,
+[light-mode="dark"] .marss-cs-trigger:hover {
+    border-color: #22c55e;
+}
+#marss-cs-portal-menu {
+    position: fixed;
+    z-index: 999999;
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 12px;
+    box-shadow: 0 18px 40px -8px rgba(15, 23, 42, 0.22), 0 4px 12px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    max-height: 290px;
+}
+.dark #marss-cs-portal-menu,
+[light-mode="dark"] #marss-cs-portal-menu {
+    background: #0f172a;
+    border-color: #334155;
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65);
+}
+.marss-cs-search-wrap {
+    padding: 8px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+    flex-shrink: 0;
+}
+.dark .marss-cs-search-wrap,
+[light-mode="dark"] .marss-cs-search-wrap {
+    background: #1e293b;
+    border-bottom-color: #334155;
+}
+.marss-cs-search-input {
+    width: 100%;
+    height: 34px;
+    padding: 0 10px 0 30px;
+    border-radius: 8px;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 12.5px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.marss-cs-search-input:focus {
+    border-color: #16a34a;
+    box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.18);
+}
+.dark .marss-cs-search-input,
+[light-mode="dark"] .marss-cs-search-input {
+    background: #0f172a;
+    border-color: #334155;
+    color: #f1f5f9;
+}
+.marss-cs-list {
+    overflow-y: auto;
+    padding: 5px;
+    flex: 1;
+    scrollbar-width: thin;
+    scrollbar-color: #16a34a transparent;
+}
+.marss-cs-list::-webkit-scrollbar {
+    width: 4px;
+}
+.marss-cs-list::-webkit-scrollbar-thumb {
+    background: #16a34a;
+    border-radius: 9999px;
+}
+.marss-cs-option {
+    padding: 7px 10px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #334155;
+    border-radius: 7px;
+    border-left: 3.5px solid transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    transition: all 0.12s ease;
+    margin-bottom: 1px;
+}
+.marss-cs-option:hover,
+.marss-cs-option.is-focused {
+    background-color: #f0fdf4;
+    color: #15803d;
+    border-left-color: #16a34a;
+}
+.marss-cs-option.is-selected {
+    background: linear-gradient(90deg, #dcfce7 0%, #f0fdf4 100%);
+    color: #15803d;
+    border-left-color: #15803d;
+    font-weight: 700;
+}
+.marss-cs-option.is-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+.dark .marss-cs-option,
+[light-mode="dark"] .marss-cs-option {
+    color: #cbd5e1;
+}
+.dark .marss-cs-option:hover,
+.dark .marss-cs-option.is-focused,
+[light-mode="dark"] .marss-cs-option:hover,
+[light-mode="dark"] .marss-cs-option.is-focused {
+    background-color: #1e293b;
+    color: #4ade80;
+    border-left-color: #22c55e;
+}
+.dark .marss-cs-option.is-selected,
+[light-mode="dark"] .marss-cs-option.is-selected {
+    background: rgba(22, 163, 74, 0.2);
+    color: #4ade80;
+    border-left-color: #22c55e;
+}
+.marss-cs-empty {
+    padding: 14px 10px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: #94a3b8;
+}
+
+/* =========================================================
+   5D. NEVER WRAP TAKA SYMBOL & AMOUNTS IN ANY TABLE (ALWAYS 1 LINE)
+   ========================================================= */
+table td.tabular-nums,
+table th.tabular-nums,
+table td.text-right,
+table th.text-right,
+table .marss-amount {
+    white-space: nowrap !important;
+}
+
+/* =========================================================
+   5B. POS NUMERIC INPUTS (Hide Spinners So Full Amounts Always Fit)
+   ========================================================= */
+.pos-num-input {
+    -moz-appearance: textfield;
+    appearance: textfield;
+}
+.pos-num-input::-webkit-outer-spin-button,
+.pos-num-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+/* =========================================================
+   5C. GLOBAL LOADING PLACEHOLDER SKELETON SHIMMER EFFECT
+   ========================================================= */
+@keyframes marssShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+.marss-skeleton {
+    background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+    background-size: 200% 100%;
+    animation: marssShimmer 1.25s ease-in-out infinite;
+    border-radius: 8px;
+}
+.dark .marss-skeleton,
+[light-mode="dark"] .marss-skeleton {
+    background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+    background-size: 200% 100%;
+}
+.marss-inline-skeleton-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 25;
+    background: rgba(248, 250, 252, 0.88);
+    backdrop-filter: blur(2px);
+    padding: 14px;
+    border-radius: inherit;
+    pointer-events: none;
+}
+.dark .marss-inline-skeleton-overlay,
+[light-mode="dark"] .marss-inline-skeleton-overlay {
+    background: rgba(15, 23, 42, 0.88);
+}
+
+/* =========================================================
+   6. MODAL STYLING (Emerald Header, Red Circular Close, 38px Footer Buttons)
+   ========================================================= */
+.marss-modal-header {
+    background: linear-gradient(135deg, #15803d 0%, #16a34a 100%) !important;
+    color: #ffffff !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+.marss-modal-header h3,
+.marss-modal-header h5,
+.marss-modal-header span {
+    color: #ffffff !important;
+}
+.marss-modal-close-btn {
+    width: 30px !important;
+    height: 30px !important;
+    min-width: 30px !important;
+    min-height: 30px !important;
+    border-radius: 50% !important;
+    background-color: #ef4444 !important;
+    color: #ffffff !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border: none !important;
+    cursor: pointer !important;
+    transition: all 0.18s ease !important;
+    box-shadow: 0 2px 6px rgba(220, 38, 38, 0.35) !important;
+    flex-shrink: 0 !important;
+}
+.marss-modal-close-btn:hover {
+    background-color: #dc2626 !important;
+    transform: scale(1.06);
+}
+.marss-modal-body form button[type="button"][wire\:click*="close"],
+.marss-modal-body form button[type="button"][wire\:click*="Close"],
+.marss-modal-body form button[type="button"][wire\:click*="show"] {
+    background-color: #dc2626 !important;
+    border-color: #dc2626 !important;
+    color: #ffffff !important;
+    height: 38px !important;
+    border-radius: 8px !important;
+    font-weight: 700 !important;
+    cursor: pointer !important;
+}
+.marss-modal-body form button[type="button"][wire\:click*="close"]:hover,
+.marss-modal-body form button[type="button"][wire\:click*="Close"]:hover,
+.marss-modal-body form button[type="button"][wire\:click*="show"]:hover {
+    background-color: #b91c1c !important;
+    border-color: #b91c1c !important;
+}
+.marss-modal-body form button[type="submit"] {
+    background: linear-gradient(135deg, #15803d 0%, #16a34a 100%) !important;
+    color: #ffffff !important;
+    height: 38px !important;
+    border-radius: 8px !important;
+    font-weight: 700 !important;
+    border: none !important;
+    cursor: pointer !important;
+}
+.marss-modal-body form button[type="submit"]:hover {
+    background: linear-gradient(135deg, #166534 0%, #15803d 100%) !important;
+}
+
+/* Sticky Fixed Modal Footer Action Bar (Matches Sticky Emerald Modal Header Project-Wide) */
+.marss-modal-body:has(form > div:last-child button) {
+    padding-bottom: 0 !important;
+}
+.marss-modal-body form > div:last-child:has(button),
+.marss-modal-footer {
+    position: sticky !important;
+    bottom: 0 !important;
+    z-index: 25 !important;
+    background-color: #ffffff !important;
+    margin-top: 16px !important;
+    margin-left: -16px !important;
+    margin-right: -16px !important;
+    padding: 12px 16px !important;
+    border-top: 1.5px solid #e2e8f0 !important;
+    box-shadow: 0 -6px 16px rgba(15, 23, 42, 0.06) !important;
+}
+@media (min-width: 640px) {
+    .marss-modal-body form > div:last-child:has(button),
+    .marss-modal-footer {
+        margin-left: -20px !important;
+        margin-right: -20px !important;
+        padding: 12px 20px !important;
     }
+}
+.dark .marss-modal-body form > div:last-child:has(button),
+[light-mode="dark"] .marss-modal-body form > div:last-child:has(button),
+.dark .marss-modal-footer,
+[light-mode="dark"] .marss-modal-footer {
+    background-color: #0f172a !important;
+    border-top-color: #1e293b !important;
+    box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.35) !important;
+}
 
-    .modal.show,
-    .modal.flex {
-        display: flex !important;
+/* Universal Modal Scroll Lock, Zero-Gap Fixed Overlays & Smooth Open Animation */
+html:has([data-marss-modal="true"]:not([style*="display: none"])),
+body:has([data-marss-modal="true"]:not([style*="display: none"])) {
+    overflow: hidden !important;
+}
+.fixed.inset-0 {
+    margin: 0 !important;
+}
+[data-marss-modal="true"] {
+    margin: 0 !important;
+    inset: 0 !important;
+    overflow: hidden !important;
+}
+@keyframes marssModalBackdropIn {
+    from {
+        opacity: 0;
     }
-
-    .modal-dialog {
-        position: relative;
-        z-index: 1065 !important;
-        width: 100%;
-        max-width: 32rem;
-        margin: auto;
-        pointer-events: auto;
-        animation: modal-pop 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    .modal-dialog.modal-sm {
-        max-width: 24rem;
-    }
-
-    .modal-dialog.modal-md {
-        max-width: 32rem;
-    }
-
-    .modal-dialog.modal-lg {
-        max-width: 48rem;
-    }
-
-    .modal-dialog.modal-xl {
-        max-width: 64rem;
-    }
-
-    @keyframes modal-pop {
-        0% {
-            opacity: 0;
-            transform: scale(0.96) translateY(8px);
-        }
-
-        100% {
-            opacity: 1;
-            transform: scale(1) translateY(0);
-        }
-    }
-
-    .modal-content {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        width: 100%;
-        background-color: #ffffff;
-        border-radius: 1rem;
-        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
-        border: 1px solid #e2e8f0;
-        overflow: hidden;
-    }
-
-    .modal-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 1rem 1.5rem;
-        border-bottom: 1px solid #e2e8f0;
-    }
-
-    .modal-body {
-        position: relative;
-        flex: 1 1 auto;
-        padding: 1.5rem;
-    }
-
-    .modal-footer {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 0.5rem;
-        padding: 1rem 1.5rem;
-        border-top: 1px solid #e2e8f0;
-    }
-
-    .btn-close {
-        background: transparent;
-        border: 0;
-        font-size: 1.25rem;
-        line-height: 1;
-        cursor: pointer;
-        opacity: 0.7;
-        transition: opacity 0.2s;
-    }
-
-    .btn-close:hover {
+    to {
         opacity: 1;
     }
-
-    .btn-close-white {
-        filter: invert(1) grayscale(100%) brightness(200%);
+}
+@keyframes marssModalPanelIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.97);
     }
-
-    /* Standard Button Styles */
-    .btn-brand {
-        background: linear-gradient(135deg, #15803d 0%, #16a34a 100%);
-        color: #ffffff;
-        font-weight: 700;
-        border-radius: 0.5rem;
-        padding: 0.5rem 1rem;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.375rem;
-        transition: all 0.2s ease;
-        box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
     }
-
-    .btn-brand:hover {
-        background: linear-gradient(135deg, #166534 0%, #15803d 100%);
-        transform: translateY(-1px);
-        box-shadow: 0 4px 6px -1px rgba(22, 163, 74, 0.2);
+}
+[data-marss-modal="true"]:not([style*="display: none"]),
+.fixed.inset-0.flex.items-center.justify-center:not([style*="display: none"]) {
+    animation: marssModalBackdropIn 0.18s ease-out;
+}
+[data-marss-modal="true"]:not([style*="display: none"]) > div,
+.fixed.inset-0.flex.items-center.justify-center:not([style*="display: none"]) > div {
+    animation: marssModalPanelIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-marss-modal="true"],
+    .fixed.inset-0.flex.items-center.justify-center,
+    [data-marss-modal="true"] > div,
+    .fixed.inset-0.flex.items-center.justify-center > div {
+        animation: none !important;
     }
+}
 
-    /* Refined Door Handedness Badge System */
-    .pos-door-badge {
-        font-size: 10px !important;
-        font-weight: 600 !important;
-        color: #0369a1 !important;
-        background-color: #f0f9ff !important;
-        border: 1px solid #bae6fd !important;
-        border-radius: 9999px !important;
-        padding: 1.5px 8px !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 4px !important;
-        line-height: 1.3 !important;
-        white-space: nowrap !important;
-        letter-spacing: 0.2px !important;
-        box-shadow: 0 1px 2px rgba(3, 105, 161, 0.06) !important;
-        transition: all 0.15s ease !important;
+/* =========================================================
+   7. FLATPICKR CALENDAR THEME (Emerald Header & Dark Mode)
+   ========================================================= */
+.flatpickr-calendar {
+    border-radius: 12px !important;
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: 0 12px 28px -5px rgba(0, 0, 0, 0.15) !important;
+    font-family: inherit !important;
+    z-index: 999999 !important;
+}
+.flatpickr-months .flatpickr-month,
+.flatpickr-weekdays,
+span.flatpickr-weekday {
+    background: #15803d !important;
+    color: #ffffff !important;
+    fill: #ffffff !important;
+}
+.flatpickr-months .flatpickr-month {
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+}
+.flatpickr-current-month .flatpickr-monthDropdown-months,
+.flatpickr-current-month input.cur-year {
+    color: #ffffff !important;
+    font-weight: 700 !important;
+}
+.flatpickr-current-month .flatpickr-monthDropdown-months {
+    background-color: #15803d !important;
+}
+.flatpickr-current-month .flatpickr-monthDropdown-months option {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+}
+.flatpickr-months .flatpickr-prev-month svg,
+.flatpickr-months .flatpickr-next-month svg {
+    fill: #ffffff !important;
+}
+.flatpickr-day.selected,
+.flatpickr-day.selected:hover,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange {
+    background: #15803d !important;
+    border-color: #15803d !important;
+    color: #ffffff !important;
+}
+.flatpickr-day.today {
+    border-color: #16a34a !important;
+}
+.dark .flatpickr-calendar,
+[light-mode="dark"] .flatpickr-calendar {
+    background: #1e293b !important;
+    border-color: #334155 !important;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65) !important;
+    color: #f1f5f9 !important;
+}
+.dark .flatpickr-day,
+[light-mode="dark"] .flatpickr-day {
+    color: #e2e8f0 !important;
+}
+.dark .flatpickr-day:hover,
+[light-mode="dark"] .flatpickr-day:hover {
+    background: #334155 !important;
+    border-color: #475569 !important;
+}
+.dark .flatpickr-day.prevMonthDay,
+.dark .flatpickr-day.nextMonthDay,
+[light-mode="dark"] .flatpickr-day.prevMonthDay,
+[light-mode="dark"] .flatpickr-day.nextMonthDay {
+    color: #64748b !important;
+}
+
+/* =========================================================
+   8. PRINT MEDIA ISOLATION (16px Gap All Around & Bottom Signature)
+   ========================================================= */
+@page {
+    margin: 16px;
+}
+@media print {
+    .no-print {
+        display: none !important;
     }
-
-    .pos-door-badge i {
-        color: #0284c7 !important;
-        font-size: 9px !important;
+    html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
     }
-
-    .pos-cart-door-badge {
-        font-size: 9.5px !important;
-        padding: 1px 6px !important;
-        border-radius: 4px !important;
-        margin-top: 2px !important;
-        background-color: #f0f9ff !important;
-        color: #0369a1 !important;
-        border: 1px solid #bae6fd !important;
+    .print-sheet-page {
+        padding: 16px 16px 90px 16px !important;
+        box-sizing: border-box !important;
+        border: none !important;
         box-shadow: none !important;
     }
-
-    .pos-cart-door-badge i {
-        color: #0284c7 !important;
-        font-size: 8.5px !important;
-    }
-
-    /* Dark Mode */
-    [light-mode="dark"] .pos-door-badge {
-        background-color: rgba(14, 165, 233, 0.12) !important;
-        border-color: #0369a1 !important;
-        color: #7dd3fc !important;
-    }
-
-    [light-mode="dark"] .pos-door-badge i {
-        color: #38bdf8 !important;
-    }
-
-    [light-mode="dark"] .pos-cart-door-badge {
-        background-color: rgba(14, 165, 233, 0.15) !important;
-        border-color: #1e3a8a !important;
-        color: #7dd3fc !important;
-    }
-
-    /* Product Brand Tag - Full Name Display */
-    .product-brand-tag {
-        font-size: 9.5px !important;
-        font-weight: 600 !important;
-        color: #475569 !important;
-        background-color: #f1f5f9 !important;
-        border: 1px solid #e2e8f0 !important;
-        border-radius: 4px !important;
-        padding: 1px 6px !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 3px !important;
-        max-width: 100% !important;
-        overflow: visible !important;
-        text-overflow: clip !important;
-        white-space: nowrap !important;
-        line-height: 1.25 !important;
-    }
-
-    .product-brand-tag i {
-        color: #16a34a !important;
-        font-size: 8px !important;
-    }
-
-    /* Universal Project Primary Focus & Hover (Input, Select, Dropdown) */
-    input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]):hover,
-    select:hover,
-    textarea:hover,
-    .form-control:hover,
-    .form-select:hover,
-    .select2-container--default .select2-selection--single:hover,
-    .select2-container--default .select2-selection--multiple:hover,
-    .select-dropdown-selected:hover,
-    .custom-dropdown-btn:hover {
-        border-color: #16a34a !important;
-    }
-
-    input:not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]):not([type="file"]):focus,
-    select:focus,
-    textarea:focus,
-    .form-control:focus,
-    .form-select:focus {
-        border-color: #15803d !important;
-        box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.22) !important;
-        outline: none !important;
-    }
-
-    .select2-container--default.select2-container--focus .select2-selection--single,
-    .select2-container--default.select2-container--open .select2-selection--single,
-    .select2-container--default.select2-container--focus .select2-selection--multiple,
-    .select2-container--default.select2-container--open .select2-selection--multiple,
-    .select-dropdown-selected:focus,
-    .select-dropdown-selected.show,
-    .custom-dropdown-btn:focus {
-        border-color: #15803d !important;
-        box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.22) !important;
-        outline: none !important;
-    }
-
-    /* Universal Modal Scroll Lock: Prevents background scroll when ANY modal is open */
-    body.modal-open,
-    body:has(.modal.show),
-    body:has(.add-product-modal.show),
-    body:has(.addnewwarehouse.show),
-    body:has(.addnewcategory.show),
-    body:has(.unique-modal.show),
-    body:has(.addcustomer-modal.show),
-    body:has(.addnewbrand.show),
-    body:has(.selectsupplier-modal.show),
-    body:has(.selectunit-modal.show),
-    body:has(.newbrand.show),
-    body:has(.recent-draft-modal-wrapper.show),
-    body:has(.draftmodal-wrapper.show) {
-        overflow: hidden !important;
+    .print-footer-bottom {
+        position: fixed !important;
+        bottom: 16px !important;
+        left: 16px !important;
+        right: 16px !important;
+        background: #ffffff !important;
+        padding-top: 12px !important;
+        margin: 0 !important;
+        break-inside: avoid;
+        page-break-inside: avoid;
     }
 }

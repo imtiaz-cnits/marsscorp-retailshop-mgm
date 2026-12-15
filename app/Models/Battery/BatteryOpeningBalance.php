@@ -2,24 +2,30 @@
 
 namespace App\Models\Battery;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Models\Shared\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BatteryOpeningBalance extends Model
 {
-    use HasFactory;
-
     protected $table = 'battery_opening_balances';
 
     protected $fillable = [
         'amount',
         'date',
         'note',
-        'user_id'
+        'user_id',
     ];
 
-    public function user()
+    protected function casts(): array
     {
-        return $this->belongsTo(\App\Models\User::class, 'user_id');
+        return [
+            'date' => 'date:Y-m-d',
+        ];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 }
